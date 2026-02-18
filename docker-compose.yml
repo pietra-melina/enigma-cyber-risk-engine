@@ -1,0 +1,68 @@
+services:
+  app:
+    build:
+      context: ./src
+      dockerfile: ../docker/php-fpm/Dockerfile
+    working_dir: /var/www
+    volumes:
+      - ./src:/var/www
+    depends_on:
+      - db
+    environment:
+      - PHP_MEMORY_LIMIT=512M
+      - DB_CONNECTION=mysql
+      - DB_HOST=db
+      - DB_PORT=3306
+      - DB_DATABASE=secops
+      - DB_USERNAME=secops
+      - DB_PASSWORD=secops
+      - ML_SERVICE_URL=http://ml:8000
+    expose:
+      - "9000"
+    networks:
+      - enigma
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./src:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - app
+    networks:
+      - enigma
+
+  db:
+    image: mysql:8
+    environment:
+      MYSQL_DATABASE: secops
+      MYSQL_USER: secops
+      MYSQL_PASSWORD: secops
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - enigma
+
+  ml:
+    build: ./ml
+    ports:
+      - "8001:8000"
+    networks:
+      - enigma
+
+volumes:
+  dbdata:
+
+networks:
+  enigma:
+    driver: bridge
